@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>הַסִפְרִיָה שֶׁלִי</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Secular+One&display=swap">
+<style>
+/* VOICE: warm picture books for a young reader
+   IDEA: a bookshelf of little books you swipe like phone stories
+   PICTURE: each book's cover art on the shelf, one big illustration per page
+   COLOUR and TYPE: one bright colour field per page, Secular One with vowel marks, dark ink
+   LAYOUT: portrait; shelf of covers, then pages with picture on top and right-aligned words below */
+:root{color-scheme:light;--ink:#2B1B4A}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#FFF6E0}
+body{font-family:'Secular One',Arial,sans-serif;color:var(--ink);direction:rtl;text-align:right;overflow:hidden}
+[hidden]{display:none!important}
+.lib{height:100dvh;overflow-y:auto;padding:max(28px,env(safe-area-inset-top)) 6vw calc(32px + env(safe-area-inset-bottom));background:#FFF6E0}
+.lib h1{margin:0 0 24px;font-size:clamp(40px,11vw,64px);font-weight:400;line-height:1.3;color:#7A1F5C;text-align:right}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:22px;max-width:1100px}
+.card{position:relative;display:block;text-decoration:none;color:var(--ink);background:var(--bg);border-radius:28px;padding:18px 20px 22px;
+  box-shadow:0 6px 0 rgba(43,27,74,.12)}
+.card:focus-visible{outline:5px solid #FFB703;outline-offset:4px}
+.card .cover{width:min(100%,300px);aspect-ratio:1;margin:0 auto}
+.card .cover svg{width:100%;height:100%;display:block}
+.card h2{margin:10px 0 0;font-size:clamp(30px,8vw,40px);font-weight:400;line-height:1.4;text-align:right}
+.card p{margin:2px 0 0;font-size:22px;font-weight:400;opacity:.75}
+.read{position:absolute;top:14px;left:14px;background:#FFB703;color:var(--ink);font-weight:400;font-size:20px;padding:6px 14px;border-radius:999px;
+  box-shadow:0 3px 0 rgba(43,27,74,.15)}
+.book{height:100dvh;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;direction:rtl}
+.book::-webkit-scrollbar{display:none}
+.page{position:relative;flex:0 0 100%;height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;background:var(--bg);
+  display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:clamp(16px,4dvh,40px);
+  padding:max(64px,env(safe-area-inset-top)) 7vw calc(96px + env(safe-area-inset-bottom));max-width:100vw}
+.num,.home{position:absolute;top:max(14px,env(safe-area-inset-top));width:44px;height:44px;border-radius:50%;display:grid;place-items:center;
+  background:#FFFFFF;color:var(--ink);font:400 22px 'Secular One',Arial,sans-serif;box-shadow:0 3px 0 rgba(43,27,74,.15)}
+.num{left:6vw}
+.home{right:6vw}
+.home svg{width:24px;height:24px}
+.home:focus-visible{outline:4px solid #FFB703;outline-offset:3px}
+.art{width:min(86vw,50dvh,560px);aspect-ratio:1;align-self:center}
+.art svg{width:100%;height:100%;display:block}
+.words{direction:rtl;text-align:right;max-width:560px;width:100%;align-self:center}
+.words h2{margin:0 0 .2em;font-size:clamp(44px,12vw,72px);font-weight:400;line-height:1.35}
+.words p{margin:0;font-size:clamp(34px,9vw,54px);font-weight:400;line-height:1.6;text-wrap:balance}
+.done .words{text-align:center}
+.yay{font:400 clamp(30px,8.5vw,46px)/1.3 'Secular One',Arial,sans-serif;color:#FFFFFF;background:#FF006E;border:0;border-radius:999px;
+  padding:18px 34px;min-height:64px;box-shadow:0 7px 0 #B8004F;cursor:pointer;direction:rtl}
+.yay:active{transform:translateY(4px);box-shadow:0 3px 0 #B8004F}
+.yay:focus-visible{outline:5px solid #3A86FF;outline-offset:4px}
+.yay.pressed{background:#06D6A0;box-shadow:0 7px 0 #04A57B}
+.nav{position:fixed;inset:auto 0 0 0;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 6vw calc(16px + env(safe-area-inset-bottom));direction:rtl;pointer-events:none}
+.nav button{pointer-events:auto;font:400 22px 'Secular One',Arial,sans-serif;color:#FFFFFF;background:#2B1B4A;border:0;border-radius:999px;
+  min-width:44px;min-height:52px;padding:0 22px;box-shadow:0 4px 0 rgba(0,0,0,.18);cursor:pointer}
+.nav button:disabled{opacity:.3}
+.nav button:focus-visible{outline:4px solid #FFB703;outline-offset:3px}
+.nav button.to-lib{background:#FF006E}
+.prog{flex:1;height:14px;margin:0 14px;background:rgba(43,27,74,.18);border-radius:999px;position:relative}
+.prog b{position:absolute;top:0;bottom:0;right:0;width:var(--p,0%);background:#FFB703;border-radius:999px;transition:width .3s}
+.prog i{position:absolute;top:50%;right:var(--p,0%);width:30px;height:30px;margin:-15px -15px 0 0;background:#FFB703;transition:right .3s;
+  clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+.prog i.pop{animation:starpop .45s ease-out}
+@keyframes starpop{0%{transform:scale(1)}50%{transform:scale(1.6)}100%{transform:scale(1)}}
+.words p{word-spacing:.12em}
+.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:5}
+.confetti i{position:absolute;top:-30px;width:14px;height:22px;border-radius:4px;animation:fall 1.8s ease-in forwards}
+@keyframes fall{to{transform:translateY(110dvh) rotate(540deg)}}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.15)}100%{transform:scale(1)}}
+.done.cheer .art{animation:pop .6s ease-out}
+@media (prefers-reduced-motion:no-preference){.book{scroll-behavior:smooth}}
+.gate{height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:8vw;text-align:center;background:#FFF6E0}
+.gate h1{margin:0;font-size:clamp(34px,9vw,52px);font-weight:400;color:#7A1F5C;line-height:1.3}
+.gate p{margin:0;font-size:22px;line-height:1.5;max-width:28em}
+.spin{width:56px;height:56px;border-radius:50%;border:8px solid #FFD6E0;border-top-color:#FF006E;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+<div class="gate" id="gate"><div class="spin" aria-hidden="true"></div><h1>הַסִפְרִיָה נִפְתַּחַת…</h1></div>
+<div id="shelf-root"></div>
+<nav class="nav" id="nav" hidden>
+<button id="prev" type="button" aria-label="הָעַמוּד הַקוֹדֵם">הַקוֹדֵם</button>
+<div class="prog" id="dots" aria-hidden="true"><b></b><i></i></div>
+<button id="next" type="button" aria-label="הָעַמוּד הַבָּא">הַבָּא</button>
+</nav>
+<div class="confetti" id="confetti"></div>
+<script>
+{
+const SUPABASE_URL='https://cwqaxvtwuusptowrluox.supabase.co';
+const SUPABASE_KEY='sb_publishable_7rADsK0mmveRlQAUT1OwmQ_LVAsvVGC';
+const gate=document.getElementById('gate');
+const local={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const qs=new URLSearchParams(location.search).get('k');
+const code=(qs||local.get('family-code')||'').trim();
+if(qs)local.set('family-code',qs);
+const rpc=(fn,body,keep)=>fetch(SUPABASE_URL+'/rest/v1/rpc/'+fn,{method:'POST',keepalive:!!keep,
+  headers:{'apikey':SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+window.logEv=(kind,bookId,page)=>{if(!code)return;rpc('log_event',{p_code:code,p_book:bookId,p_kind:kind,p_page:page},true).catch(()=>{});};
+const stop=(title,text)=>{gate.innerHTML='';const h=document.createElement('h1');h.textContent=title;const p=document.createElement('p');p.textContent=text;gate.append(h,p);};
+const start=()=>{
+{
+const lib=document.getElementById('library'), nav=document.getElementById('nav'), dots=document.getElementById('dots');
+const prev=document.getElementById('prev'), next=document.getElementById('next'), conf=document.getElementById('confetti');
+const books=[...document.querySelectorAll('.book')];
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let book=null, pages=[], cur=0; const maxPage={};
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const markShelf=()=>document.querySelectorAll('.card').forEach(c=>c.querySelector('.read').hidden=!store.get('read-'+c.dataset.id));
+const show=i=>{
+  const grew=i>cur;cur=i;if(book){const k=book.dataset.id,top=maxPage[k]||1;if(i+1>top){maxPage[k]=i+1;logEv('page',k,i+1);}}dots.style.setProperty('--p',(pages.length>1?i/(pages.length-1)*100:100)+'%');
+  const st=dots.querySelector('i');if(grew&&!calm){st.classList.remove('pop');void st.offsetWidth;st.classList.add('pop');}
+  prev.disabled=i===0;
+  const last=i===pages.length-1;
+  next.textContent=last?'לַסִפְרִיָה':'הַבָּא';
+  next.setAttribute('aria-label',last?'חֲזָרָה לַסִפְרִיָה':'הָעַמוּד הַבָּא');
+  next.classList.toggle('to-lib',last);
+};
+const go=i=>{if(i<0||i>=pages.length)return;pages[i].scrollIntoView({inline:'start',block:'nearest'});show(i);};
+const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting&&e.intersectionRatio>.6&&pages.includes(e.target))show(pages.indexOf(e.target));},{threshold:[.6]});
+books.forEach(b=>b.querySelectorAll('.page').forEach(p=>io.observe(p)));
+const route=()=>{
+  const id=location.hash.slice(1);
+  const target=books.find(b=>b.dataset.id===id);
+  books.forEach(b=>b.hidden=b!==target);
+  lib.hidden=!!target; nav.hidden=!target;
+  conf.innerHTML='';
+  if(!target){book=null;markShelf();lib.scrollTop=0;return;}
+  book=target;pages=[...book.querySelectorAll('.page')];logEv('open',book.dataset.id,1);
+  book.style.scrollBehavior='auto';pages[0].scrollIntoView({inline:'start',block:'nearest'});book.style.scrollBehavior='';
+  book.querySelector('.done').classList.remove('cheer');book.querySelector('.yay').classList.remove('pressed');
+  show(0);
+};
+prev.addEventListener('click',()=>go(cur-1));
+next.addEventListener('click',()=>{if(cur===pages.length-1)location.hash='';else go(cur+1);});
+document.addEventListener('keydown',e=>{if(!book)return;if(e.key==='ArrowLeft')go(cur+1);if(e.key==='ArrowRight')go(cur-1);});
+const colors=['#FF006E','#FFB703','#3A86FF','#06D6A0','#8338EC','#FB8500'];
+document.querySelectorAll('.yay').forEach(btn=>btn.addEventListener('click',()=>{
+  btn.classList.add('pressed');
+  const done=btn.closest('.done');done.classList.remove('cheer');void done.offsetWidth;done.classList.add('cheer');
+  if(book){store.set('read-'+book.dataset.id,'1');logEv('finish',book.dataset.id,pages.length);}
+  if(calm)return;
+  conf.innerHTML=Array.from({length:60},()=>`<i style="left:${Math.random()*100}%;background:${colors[Math.floor(Math.random()*colors.length)]};animation-delay:${(Math.random()*.6).toFixed(2)}s"></i>`).join('');
+  setTimeout(()=>conf.innerHTML='',2800);
+}));
+window.addEventListener('hashchange',route);
+route();
+}
+};
+if(!code){stop('חסר קישור','כדי להיכנס לספרייה צריך את הקישור האישי שקיבלתם. פתחו אותו שוב מההודעה.');}
+else rpc('get_library',{p_code:code}).then(r=>r.ok?r.json():Promise.reject(r.status)).then(html=>{
+  if(!html){stop('הגישה לא פעילה','הקישור הזה כבר לא פעיל. אם זו טעות, כתבו לענבר.');return;}
+  const bytes=Uint8Array.from(atob(html),c=>c.charCodeAt(0));
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text().then(t=>{
+  document.getElementById('shelf-root').outerHTML=t;
+  gate.hidden=true;start();});
+}).catch(()=>stop('אין חיבור','לא הצלחנו לפתוח את הספרייה. בדקו שיש אינטרנט ונסו שוב.'));
+}
+</script>
+</body>
+</html>
