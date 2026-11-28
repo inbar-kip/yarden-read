@@ -98,7 +98,17 @@ const code=(qs||local.get('family-code')||'').trim();
 if(qs)local.set('family-code',qs);
 const rpc=(fn,body,keep)=>fetch(SUPABASE_URL+'/rest/v1/rpc/'+fn,{method:'POST',keepalive:!!keep,
   headers:{'apikey':SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
-window.logEv=(kind,bookId,page)=>{if(!code)return;rpc('log_event',{p_code:code,p_book:bookId,p_kind:kind,p_page:page},true).catch(()=>{});};
+const APP_VERSION='2026-11-28.1';
+const uuid=()=>{try{return crypto.randomUUID()}catch(e){return'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^Math.random()*16>>c/4).toString(16))}};
+let deviceId=local.get('device-id');if(!deviceId){deviceId=uuid();local.set('device-id',deviceId);}
+const SESSION_GAP=30*60*1000;let contentVersion=null;
+const session=()=>{const now=Date.now();let sid=local.get('session-id');const last=+(local.get('session-last')||0);
+  if(!sid||now-last>SESSION_GAP){sid=uuid();local.set('session-id',sid);}local.set('session-last',String(now));return sid;};
+window.logEv=(name,bookId,page)=>{if(!code)return;
+  const ev={event_uuid:uuid(),event_name:name,book_id:bookId||null,page:page||null,session_id:session(),device_id:deviceId,
+    client_at:new Date().toISOString(),app_version:APP_VERSION,content_version:contentVersion};
+  rpc('log_event',{p_code:code,p_event:ev},true).catch(()=>{});};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&contentVersion){const [b,p]=(window.currentPos||(()=>[null,null]))();logEv('library_hide',b,p);}});
 const stop=(title,text)=>{gate.innerHTML='';const h=document.createElement('h1');h.textContent=title;const p=document.createElement('p');p.textContent=text;gate.append(h,p);};
 const start=()=>{
 {
@@ -106,11 +116,11 @@ const lib=document.getElementById('library'), nav=document.getElementById('nav')
 const prev=document.getElementById('prev'), next=document.getElementById('next'), conf=document.getElementById('confetti');
 const books=[...document.querySelectorAll('.book')];
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let book=null, pages=[], cur=0; const maxPage={};
+let book=null, pages=[], cur=0; let lastView='';window.currentPos=()=>book?[book.dataset.id,cur+1]:[null,null];
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const markShelf=()=>document.querySelectorAll('.card').forEach(c=>c.querySelector('.read').hidden=!store.get('read-'+c.dataset.id));
 const show=i=>{
-  const grew=i>cur;cur=i;if(book){const k=book.dataset.id,top=maxPage[k]||1;if(i+1>top){maxPage[k]=i+1;logEv('page',k,i+1);}}dots.style.setProperty('--p',(pages.length>1?i/(pages.length-1)*100:100)+'%');
+  const grew=i>cur;cur=i;if(book){const v=book.dataset.id+':'+(i+1);if(v!==lastView){lastView=v;logEv('page_view',book.dataset.id,i+1);}}dots.style.setProperty('--p',(pages.length>1?i/(pages.length-1)*100:100)+'%');
   const st=dots.querySelector('i');if(grew&&!calm){st.classList.remove('pop');void st.offsetWidth;st.classList.add('pop');}
   prev.disabled=i===0;
   const last=i===pages.length-1;
@@ -128,7 +138,7 @@ const route=()=>{
   lib.hidden=!!target; nav.hidden=!target;
   conf.innerHTML='';
   if(!target){book=null;markShelf();lib.scrollTop=0;return;}
-  book=target;pages=[...book.querySelectorAll('.page')];logEv('open',book.dataset.id,1);
+  book=target;pages=[...book.querySelectorAll('.page')];logEv('book_open',book.dataset.id,1);lastView='';
   book.style.scrollBehavior='auto';pages[0].scrollIntoView({inline:'start',block:'nearest'});book.style.scrollBehavior='';
   book.querySelector('.done').classList.remove('cheer');book.querySelector('.yay').classList.remove('pressed');
   show(0);
@@ -140,7 +150,7 @@ const colors=['#FF006E','#FFB703','#3A86FF','#06D6A0','#8338EC','#FB8500'];
 document.querySelectorAll('.yay').forEach(btn=>btn.addEventListener('click',()=>{
   btn.classList.add('pressed');
   const done=btn.closest('.done');done.classList.remove('cheer');void done.offsetWidth;done.classList.add('cheer');
-  if(book){store.set('read-'+book.dataset.id,'1');logEv('finish',book.dataset.id,pages.length);}
+  if(book){store.set('read-'+book.dataset.id,'1');logEv('book_finish',book.dataset.id,pages.length);}
   if(calm)return;
   conf.innerHTML=Array.from({length:60},()=>`<i style="left:${Math.random()*100}%;background:${colors[Math.floor(Math.random()*colors.length)]};animation-delay:${(Math.random()*.6).toFixed(2)}s"></i>`).join('');
   setTimeout(()=>conf.innerHTML='',2800);
@@ -150,12 +160,12 @@ route();
 }
 };
 if(!code){stop('חסר קישור','כדי להיכנס לספרייה צריך את הקישור האישי שקיבלתם. פתחו אותו שוב מההודעה.');}
-else rpc('get_library',{p_code:code}).then(r=>r.ok?r.json():Promise.reject(r.status)).then(html=>{
-  if(!html){stop('הגישה לא פעילה','הקישור הזה כבר לא פעיל. אם זו טעות, כתבו לענבר.');return;}
-  const bytes=Uint8Array.from(atob(html),c=>c.charCodeAt(0));
+else rpc('get_library',{p_code:code}).then(r=>r.ok?r.json():Promise.reject(r.status)).then(lib=>{
+  if(!lib||!lib.html){stop('הגישה לא פעילה','הקישור הזה כבר לא פעיל. אם זו טעות, כתבו לענבר.');return;}
+  contentVersion=lib.version;const bytes=Uint8Array.from(atob(lib.html),c=>c.charCodeAt(0));
   return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text().then(t=>{
   document.getElementById('shelf-root').outerHTML=t;
-  gate.hidden=true;start();});
+  gate.hidden=true;logEv('library_open',null,null);start();});
 }).catch(()=>stop('אין חיבור','לא הצלחנו לפתוח את הספרייה. בדקו שיש אינטרנט ונסו שוב.'));
 }
 </script>
