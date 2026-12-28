@@ -67,6 +67,12 @@ try{
   await shot(p,'4-last-page');await p.click('#next');await p.waitForSelector('#library:not([hidden])');
   assert.equal(await p.locator('a.card[href="#rain"] .read').count(),1);
   assert.equal(psql("select count(*) from private.events where event_name='book_finish'"),'1');ok('reading a book is recorded once and marked with a star');
+  // tapping quickly: each page counts once, and the last tap returns to the shelf
+  await p.goto('http://localhost:8099/#seed');await p.waitForSelector('.page');
+  for(let i=0;i<9;i++){await p.click('#next');await p.waitForTimeout(120);}
+  await p.waitForSelector('#library:not([hidden])');await p.waitForTimeout(500);
+  assert.equal(psql("select string_agg(page::text, ',' order by page, id) from private.events where event_name='page_view' and book_id='seed'"),'1,2,3,4,5,6,7,8,9');
+  assert.equal(psql("select count(*) from private.events where page=0"),'0');ok('quick tapping records each page once');
   await p.click('a.card[href="#moon"]');await p.waitForSelector('.page img');await p.click('#next');await p.waitForTimeout(500);await shot(p,'5-moon');
   assert.equal(await p.evaluate(()=>[...document.querySelectorAll('.page img')].every(i=>i.complete&&i.naturalWidth>0)),true);ok('the illustrated moon book loads');
   // progress follows the account to another phone
@@ -103,6 +109,23 @@ try{
   await p3.reload();await p3.waitForFunction(()=>document.querySelectorAll('a.card').length===3);ok('a refund returns the account to free');
   // pilot
   let p4=await open('/?k=goodcode');await p4.waitForFunction(()=>document.querySelectorAll('a.card').length===25);let p5=await open('/?k=deadcode');await p5.waitForSelector('#gate h1');ok('pilot links still open everything, a cancelled one does not');
+  // invitation links
+  const shelfN=q=>q.waitForFunction(()=>document.querySelectorAll('a.card').length===25);
+  assert.equal(call('anon',null,'get_shelf',{p_code:'invite1'}).user,null);assert.equal(call('anon',null,'get_book',{p_id:'seed',p_code:'invite1'}),null);
+  let f1=await open('/?k=invite1');await f1.waitForSelector('#fam');await shot(f1,'8-invite');
+  await f1.click('.form .btn');assert(await f1.locator('.form .err').isVisible());
+  await f1.fill('#fam','משפחת לוי');await f1.fill('#mail','Levi@Example.com');await f1.click('.form .btn');await shelfN(f1);
+  await f1.click('a.card[href="#seed"]');await f1.waitForSelector('.page');await f1.waitForTimeout(400);
+  assert.equal(psql("select u.label||'|'||u.email||'|'||count(e.id) filter (where e.event_name='book_open') from private.users u join private.events e on e.user_id=u.id where u.code='invite1' group by u.id"),'משפחת לוי|levi@example.com|1');
+  await f1.goto('http://localhost:8099/?k=invite1');await shelfN(f1);await f1.goto('http://localhost:8099/');await shelfN(f1);ok('invitation: the family registers, all 25 books open, reading shows under its name');
+  let f2=await open('/?k=invite1');await f2.waitForSelector('#mail');assert.equal(await f2.locator('#fam').count(),0);await shot(f2,'9-second-phone');
+  await f2.fill('#mail','other@example.com');await f2.click('.form .btn');await f2.waitForSelector('.form .err:not([hidden])');
+  assert.equal(call('anon',null,'get_book',{p_id:'seed',p_code:'invite1'}),null);
+  await f2.fill('#mail','levi@example.com');await f2.click('.form .btn');await shelfN(f2);ok('forwarded link: another family is stopped, the same family can add a phone');
+  for(let i=0;i<10;i++)call('anon',null,'register_invite',{p_code:'invite1',p_email:'x@y.zz'});
+  assert.deepEqual(call('anon',null,'register_invite',{p_code:'invite1',p_email:'levi@example.com'}),{error:'blocked'});
+  psql("update private.users set active=false where code='invite1'");let f3=await open('/?k=invite1');await f3.waitForSelector('#gate h1');assert.equal(call('anon',null,'get_shelf',{p_code:'invite1'}).user,null);
+  await f1.goto('http://localhost:8099/?k=invite1');await f1.waitForSelector('#gate h1');ok('guessing is limited, and cancelling a family closes all its phones');
   for(const b of await p4.evaluate(()=>[...document.querySelectorAll('a.card')].map(c=>c.hash))){await p4.goto('http://localhost:8099/'+b);await p4.waitForSelector('.page');}ok('all 25 books open');
   // direct access
   for(const [r,q] of [['anon','select * from private.users'],['authenticated','select * from private.orders'],['authenticated',"select public.complete_order(gen_random_uuid(),'x',1,'ILS')"],['anon',"select public.create_order(gen_random_uuid())"]])

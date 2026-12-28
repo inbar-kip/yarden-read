@@ -12,5 +12,7 @@ Prices, early-bird places and whether sales are open are one row: `private.offer
 
 Function secrets: `SITE_URL`, `WEBHOOK_SECRET` (long random text), `MORNING_API_ID`, `MORNING_API_SECRET`, `MORNING_ENV` (`live` when ready, otherwise sandbox), `MORNING_DOC_TYPE` (400 receipt, 320 tax invoice and receipt), `MORNING_VAT_TYPE`. Deploy `payment-webhook` without JWT verification: Morning cannot send one, and the function checks its own signature.
 
-Test: load `tests/base.sql`, the migration and the built books into an empty Postgres database, then
+Personal links: `private.users.registration` is `open` (first family to open it registers), `done`, or `none` (the code alone opens the library). To let a new family take over a link, use a new row and code.
+
+Test: load `tests/base.sql`, the migrations in order and the built books into an empty Postgres database, then
 `TEST_DB=postgres://... node tests/run.mjs [screenshot dir]` (needs Playwright).

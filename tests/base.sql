@@ -13,6 +13,8 @@ create table private.events (id bigint generated always as identity primary key,
   user_id bigint not null references private.users(id), book_id text references private.books(id), page int,
   session_id uuid not null, device_id uuid not null, client_at timestamptz, received_at timestamptz not null default now(),
   app_version text, content_version text);
-insert into private.users (code, label) values ('goodcode','family 1'), ('deadcode','family 2');
+insert into private.users (code, label) select 'invite'||n, 'family '||n from generate_series(1,4) n;
+insert into private.users (code, label) values ('goodcode','family 5'), ('deadcode','family 6');
 update private.users set active = false where code = 'deadcode';
 grant usage on schema public to anon, authenticated, service_role;
+create function private.user_for_code(p_code text) returns bigint language sql stable as $$ select 1::bigint $$;

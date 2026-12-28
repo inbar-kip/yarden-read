@@ -1,6 +1,6 @@
 'use strict';
 (()=>{
-const {url:URL_,key:KEY}=window.CONFIG, APP_VERSION='2026-12-28.1';
+const {url:URL_,key:KEY}=window.CONFIG, APP_VERSION='2026-12-28.3';
 const $=id=>document.getElementById(id);
 const gate=$('gate'),welcome=$('welcome'),lib=$('library'),reader=$('reader'),nav=$('nav'),dots=$('dots'),
   prev=$('prev'),next=$('next'),conf=$('confetti'),sheet=$('sheet');
@@ -29,7 +29,8 @@ const token=async()=>{
 // A sign-in link from the email returns here with the tokens after the #.
 if(location.hash.includes('access_token=')){saveAuth(Object.fromEntries(new URLSearchParams(location.hash.slice(1))));history.replaceState(null,'',location.pathname+location.search);}
 const query=new URLSearchParams(location.search);
-if(query.get('k'))store.set('family-code',query.get('k'));
+const invite=query.get('k');
+if(invite)store.set('family-code',store.get('invite-'+invite)||invite); // a registered phone uses its own key, not the link's code
 const code=()=>auth?null:store.get('family-code');
 const rpc=async(fn,body)=>{const r=await post('/rest/v1/rpc/'+fn,{...body,p_code:code()},await token());if(!r.ok)throw new Error(fn+' '+r.status);return r.status===204?null:r.json();};
 
@@ -88,6 +89,37 @@ const showWelcome=()=>{
     el('h1',{textContent:'ספרים קצרים לילדים שקשה להם לקרוא'}),covers,
     el('p',{textContent:'משפט אחד ואיור אחד בכל עמוד, בניקוד מלא, לכיתות א–ב. הספרים מסבירים איך דברים עובדים: גשם, ירח, מטוסים ודינוזאורים. הם נבנו לילדים עם קשיי קשב, וקוראים אותם בטלפון של ההורה.'}),
     el('p',{textContent:`${shelf.samples.length} ספרים פתוחים בחינם אחרי הרשמה, מתוך ${shelf.total}.`}),signIn(),legal()));
+  gate.hidden=true;lib.hidden=true;welcome.hidden=false;
+};
+
+/* ---- family link: the first family registers, later phones confirm the same email ---- */
+const INVITE_ERR={name:'כתבו שם, כדי שנדע מי קורא.',email:'כתובת המייל לא נראית תקינה. בדקו אותה ונסו שוב.',
+  wrong_email:'זו לא הכתובת שנרשמה בקישור הזה. נסו כתובת אחרת, או בקשו מענבר קישור משלכם.',
+  blocked:'היו יותר מדי ניסיונות. בקשו מענבר לפתוח את הקישור מחדש.',
+  too_many_devices:'הקישור כבר פתוח בשישה מכשירים. בקשו מענבר עזרה.',inactive:'הקישור הזה כבר לא פעיל. בקשו מענבר קישור חדש.'};
+const showInvite=(link,first)=>{
+  const name=el('input',{id:'fam',autocomplete:'name',maxLength:60,dir:'rtl'}),mail=el('input',{type:'email',id:'mail',autocomplete:'email',maxLength:200,placeholder:'name@example.com'});
+  name.style.cssText='text-align:right;direction:rtl';
+  const err=el('p',{className:'err',hidden:true}),go=el('button',{className:'btn',textContent:'כניסה לספרייה'});err.setAttribute('role','alert');
+  const fail=k=>{err.textContent=INVITE_ERR[k]||'לא הצלחנו לפתוח את הספרייה. בדקו שיש אינטרנט ונסו שוב.';err.hidden=false;};
+  const form=el('form',{className:'form',noValidate:true},
+    ...(first?[el('label',{htmlFor:'fam',textContent:'שם ההורה או המשפחה'}),name]:[]),
+    el('label',{htmlFor:'mail',textContent:first?'כתובת המייל של ההורה':'כתובת המייל שבה נרשמתם'}),mail,go,err,
+    el('p',{className:'small',textContent:first?'אין צורך בסיסמה. בטלפון נוסף פותחים את אותו קישור ומקלידים את אותה כתובת מייל.':'ככה אנחנו יודעים שזו אותה משפחה.'}),
+    ...(first?[el('p',{className:'small',textContent:'הספרייה שומרת אילו ספרים ועמודים נקראו ומתי. ענבר רואה את זה לפי משפחה, כדי לשפר את הספרים.'})]:[]));
+  form.onsubmit=async e=>{e.preventDefault();err.hidden=true;
+    if(first&&!name.value.trim()){fail('name');name.focus();return;}
+    if(!mail.value.trim()||!mail.checkValidity()){fail('email');mail.focus();return;}
+    go.disabled=true;
+    try{const r=await post('/rest/v1/rpc/register_invite',{p_code:link,p_email:mail.value,p_name:first?name.value:null});
+      if(!r.ok)throw new Error(r.status);const d=await r.json();
+      if(d.token){store.set('invite-'+link,d.token);store.set('family-code',d.token);await open();return;}
+      if(first&&d.error==='wrong_email'){showInvite(link,false);return;} // another family registered meanwhile
+      fail(d.error);
+    }catch(x){fail();}
+    go.disabled=false;};
+  welcome.replaceChildren(el('div',{className:'home-in'},el('h1',{textContent:first?'ברוכים הבאים לספרייה':'הקישור הזה כבר רשום'}),
+    el('p',{textContent:first?`כל ${shelf.total} הספרים פתוחים לכם בחינם. נרשמים פעם אחת ומתחילים לקרוא.`:'אם נרשמתם בטלפון אחר, הקלידו את אותה כתובת מייל והספרייה תיפתח גם כאן.'}),form,legal()));
   gate.hidden=true;lib.hidden=true;welcome.hidden=false;
 };
 
@@ -163,6 +195,7 @@ const showAccount=()=>{
 
 /* ---- reader ---- */
 let book=null,pages=[],cur=0,lastView='',io=null;
+let goal=null; // page a button is scrolling to; pages passed on the way are not page views
 const cache={};
 const load=async id=>{
   if(cache[id])return cache[id];
@@ -181,7 +214,7 @@ const show=i=>{
   next.textContent=last?'לַסִפְרִיָה':'הַבָּא';next.setAttribute('aria-label',last?'חֲזָרָה לַסִפְרִיָה':'הָעַמוּד הַבָּא');next.classList.toggle('to-lib',last);
   if(last&&grew){if(!isRead(book.id)){log('book_finish',book.id,pages.length);}celebrate();}
 };
-const go=i=>{if(i<0||i>=pages.length)return;pages[i].scrollIntoView({inline:'start',block:'nearest'});show(i);};
+const go=i=>{if(i<0||i>=pages.length)return;goal=i;pages[i].scrollIntoView({inline:'start',block:'nearest'});show(i);};
 const colors=['#FF006E','#FFB703','#3A86FF','#06D6A0','#8338EC','#FB8500'];
 const celebrate=()=>{
   store.set('read-'+book.id,'1');store.set('at-'+book.id,0);
@@ -198,11 +231,12 @@ const route=async()=>{
   let html;try{html=await load(id);}catch(e){message('אֵין חִבּוּר','לא הצלחנו לפתוח את הספר. בדקו שיש אינטרנט ונסו שוב.',true);return;}
   if(location.hash.slice(1)!==id)return;
   if(!html){location.hash='';return;}
-  const m=el('main',{className:'book',innerHTML:html});reader.append(m);lib.hidden=true;nav.hidden=false;
+  const m=el('main',{className:'book',innerHTML:html});goal=null;
+  for(const t of ['touchstart','pointerdown','wheel'])m.addEventListener(t,()=>{goal=null;},{passive:true});reader.append(m);lib.hidden=true;nav.hidden=false;
   book=b;pages=[...m.querySelectorAll('.page')];lastView='';log('book_open',id,1);
   const at=isRead(id)?0:Math.min(+store.get('at-'+id)||0,pages.length-1);
   m.style.scrollBehavior='auto';pages[at].scrollIntoView({inline:'start',block:'nearest'});m.style.scrollBehavior='';cur=at;show(at);
-  io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting&&e.intersectionRatio>.6&&pages.includes(e.target)){const i=pages.indexOf(e.target);if(i!==cur)show(i);}},{root:m,threshold:[.6]});
+  io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting&&e.intersectionRatio>.6&&pages.includes(e.target)){const i=pages.indexOf(e.target);if(goal!==null&&i!==goal)continue;goal=null;if(i!==cur)show(i);}},{root:m,threshold:[.6]});
   pages.forEach(p=>io.observe(p));
 };
 prev.onclick=()=>go(cur-1);
@@ -214,7 +248,11 @@ window.addEventListener('hashchange',route);
 const open=async()=>{
   shelf=await rpc('get_shelf',{});
   if(!shelf.user){
-    if(code()){store.del('family-code');message('הגישה לא פעילה','הקישור האישי הזה כבר לא פעיל. אפשר להירשם עם מייל ולקרוא את הספרים החינמיים.',true);return;}
+    const c=code();
+    if(c){
+      const r=await post('/rest/v1/rpc/get_invite',{p_code:c});if(!r.ok)throw new Error('get_invite '+r.status);
+      const state=await r.json();if(state){showInvite(c,state==='open');return;}
+      store.del('family-code');if(invite)store.del('invite-'+invite);message('הגישה לא פעילה','הקישור האישי הזה כבר לא פעיל. אפשר להירשם עם מייל ולקרוא את הספרים החינמיים.',true);return;}
     showWelcome();return;}
   shelf.read.forEach(id=>store.set('read-'+id,'1'));
   if(shelf.last&&!store.get('last-book')){store.set('last-book',shelf.last.book);if(!isRead(shelf.last.book))store.set('at-'+shelf.last.book,shelf.last.page-1);}
