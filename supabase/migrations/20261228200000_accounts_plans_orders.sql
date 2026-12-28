@@ -41,7 +41,7 @@ create table if not exists private.offer (
 );
 alter table private.offer enable row level security;
 insert into private.offer (early_bird_price, regular_price, early_bird_spots)
-values (59, 89, 50) on conflict (id) do nothing;
+values (49, 79, 50) on conflict (id) do nothing;
 
 -- 4. Orders. Kept when an account is deleted, because receipts must be kept.
 create table if not exists private.orders (
