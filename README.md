@@ -1,4 +1,4 @@
-# ספריית ספרי ראשית קריאה
+# קריאה בקטנה
 
 A phone-first library of short Hebrew reading books. Free accounts read the sample books; early-bird and regular accounts pay once for all of them.
 

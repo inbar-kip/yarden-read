@@ -1,6 +1,6 @@
 'use strict';
 (()=>{
-const {url:URL_,key:KEY}=window.CONFIG, APP_VERSION='2026-12-28.3';
+const {url:URL_,key:KEY}=window.CONFIG, APP_VERSION='2026-12-28.4';
 const $=id=>document.getElementById(id);
 const gate=$('gate'),welcome=$('welcome'),lib=$('library'),reader=$('reader'),nav=$('nav'),dots=$('dots'),
   prev=$('prev'),next=$('next'),conf=$('confetti'),sheet=$('sheet');
@@ -86,7 +86,7 @@ const showWelcome=()=>{
   const covers=el('div',{className:'covers'});covers.setAttribute('aria-hidden','true');
   shelf.samples.forEach(b=>{const c=el('div',{className:'c',innerHTML:b.cover});c.style.setProperty('--bg',b.bg);covers.append(c);});
   welcome.replaceChildren(el('div',{className:'home-in'},
-    el('h1',{textContent:'ספרים קצרים לילדים שקשה להם לקרוא'}),covers,
+    el('div',{className:'brand',textContent:'קריאה בקטנה'}),el('h1',{textContent:'ספרים קצרים לילדים שקשה להם לקרוא'}),covers,
     el('p',{textContent:'משפט אחד ואיור אחד בכל עמוד, בניקוד מלא, לכיתות א–ב. הספרים מסבירים איך דברים עובדים: גשם, ירח, מטוסים ודינוזאורים. הם נבנו לילדים עם קשיי קשב, וקוראים אותם בטלפון של ההורה.'}),
     el('p',{textContent:`${shelf.samples.length} ספרים פתוחים בחינם אחרי הרשמה, מתוך ${shelf.total}.`}),signIn(),legal()));
   gate.hidden=true;lib.hidden=true;welcome.hidden=false;
@@ -94,9 +94,9 @@ const showWelcome=()=>{
 
 /* ---- family link: the first family registers, later phones confirm the same email ---- */
 const INVITE_ERR={name:'כתבו שם, כדי שנדע מי קורא.',email:'כתובת המייל לא נראית תקינה. בדקו אותה ונסו שוב.',
-  wrong_email:'זו לא הכתובת שנרשמה בקישור הזה. נסו כתובת אחרת, או בקשו מענבר קישור משלכם.',
-  blocked:'היו יותר מדי ניסיונות. בקשו מענבר לפתוח את הקישור מחדש.',
-  too_many_devices:'הקישור כבר פתוח בשישה מכשירים. בקשו מענבר עזרה.',inactive:'הקישור הזה כבר לא פעיל. בקשו מענבר קישור חדש.'};
+  wrong_email:'זו לא הכתובת שנרשמה בקישור הזה. נסו כתובת אחרת, או בקשו קישור משלכם ממי ששלח לכם אותו.',
+  blocked:'היו יותר מדי ניסיונות. בקשו ממי ששלח לכם את הקישור לפתוח אותו מחדש.',
+  too_many_devices:'הקישור כבר פתוח בשישה מכשירים. בקשו עזרה ממי ששלח לכם אותו.',inactive:'הקישור הזה כבר לא פעיל. בקשו קישור חדש ממי ששלח לכם אותו.'};
 const showInvite=(link,first)=>{
   const name=el('input',{id:'fam',autocomplete:'name',maxLength:60,dir:'rtl'}),mail=el('input',{type:'email',id:'mail',autocomplete:'email',maxLength:200,placeholder:'name@example.com'});
   name.style.cssText='text-align:right;direction:rtl';
@@ -106,7 +106,7 @@ const showInvite=(link,first)=>{
     ...(first?[el('label',{htmlFor:'fam',textContent:'שם ההורה או המשפחה'}),name]:[]),
     el('label',{htmlFor:'mail',textContent:first?'כתובת המייל של ההורה':'כתובת המייל שבה נרשמתם'}),mail,go,err,
     el('p',{className:'small',textContent:first?'אין צורך בסיסמה. בטלפון נוסף פותחים את אותו קישור ומקלידים את אותה כתובת מייל.':'ככה אנחנו יודעים שזו אותה משפחה.'}),
-    ...(first?[el('p',{className:'small',textContent:'הספרייה שומרת אילו ספרים ועמודים נקראו ומתי. ענבר רואה את זה לפי משפחה, כדי לשפר את הספרים.'})]:[]));
+    ...(first?[el('p',{className:'small',textContent:'הספרייה שומרת אילו ספרים ועמודים נקראו ומתי. אנחנו רואים את זה לפי משפחה, כדי לשפר את הספרים.'})]:[]));
   form.onsubmit=async e=>{e.preventDefault();err.hidden=true;
     if(first&&!name.value.trim()){fail('name');name.focus();return;}
     if(!mail.value.trim()||!mail.checkValidity()){fail('email');mail.focus();return;}
@@ -118,7 +118,7 @@ const showInvite=(link,first)=>{
       fail(d.error);
     }catch(x){fail();}
     go.disabled=false;};
-  welcome.replaceChildren(el('div',{className:'home-in'},el('h1',{textContent:first?'ברוכים הבאים לספרייה':'הקישור הזה כבר רשום'}),
+  welcome.replaceChildren(el('div',{className:'home-in'},el('h1',{textContent:first?'ברוכים הבאים לקריאה בקטנה':'הקישור הזה כבר רשום'}),
     el('p',{textContent:first?`כל ${shelf.total} הספרים פתוחים לכם בחינם. נרשמים פעם אחת ומתחילים לקרוא.`:'אם נרשמתם בטלפון אחר, הקלידו את אותה כתובת מייל והספרייה תיפתח גם כאן.'}),form,legal()));
   gate.hidden=true;lib.hidden=true;welcome.hidden=false;
 };
@@ -132,7 +132,7 @@ const showShelf=()=>{
   const cont=shelf.books.find(started),pick=cont||shelf.books.find(b=>!isRead(b.id));
   const acct=el('button',{className:'acct',type:'button',innerHTML:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4.5" fill="currentColor"/><path d="M3.5 21a8.5 7 0 0 1 17 0z" fill="currentColor"/></svg>',onclick:showAccount});
   acct.setAttribute('aria-label','החשבון של ההורה');
-  lib.replaceChildren(el('div',{className:'top'},el('h1',{textContent:'הַסִפְרִיָה שֶׁלִי'}),acct));
+  lib.replaceChildren(el('div',{className:'top'},el('h1',{textContent:'קְרִיאָה בִּקְטַנָה'}),acct));
   if(pick){const h=el('a',{className:'hero',href:'#'+pick.id});h.style.setProperty('--bg',pick.bg);
     h.append(el('div',{className:'hero-cover',innerHTML:pick.cover}),el('div',{className:'hero-t'},el('b',{textContent:cont?'מַמְשִׁיכִים?':'סֵפֶר חָדָשׁ'}),el('h2',{textContent:pick.title}),el('p',{textContent:pick.pages+' עַמוּדִים'})));
     lib.append(h);}

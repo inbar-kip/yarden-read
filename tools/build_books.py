@@ -9,7 +9,7 @@ from pathlib import Path
 FREE = {"seed", "rain", "moon"}  # one sample per level
 
 src, imgs, out, version = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4]
-html = src.read_text(encoding="utf8").replace("יַרְדֵּן", "יַלְדָּה")  # no real child's name in the public product
+html = src.read_text(encoding="utf8")
 
 def inline(s):
     return re.sub(r'src="img/([\w.]+)"', lambda m: 'src="data:image/jpeg;base64,%s"' %
